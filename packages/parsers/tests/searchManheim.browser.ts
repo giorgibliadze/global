@@ -1,3 +1,4 @@
+import {runManheimClassicTests} from './manheimClassic.browser'
 import {parseSearchManheim,inspectSearchManheimPhotos,searchManheimRoute,searchManheimDescription} from '../src/searchManheim'
 import {inspectSiteManheimPhotos} from '../src/siteManheim'
 import {assertNormalizedVehicle} from '../src/validation'
@@ -13,6 +14,7 @@ import type {ExtensionApi,Sender} from '../../../apps/extension/src/services/ext
 import type {TransferRecord} from '@auto-importer/shared'
 
 export async function runSearchManheimTests(check:(value:unknown,label:string)=>void){
+  await runManheimClassicTests(check)
   const html=await(await fetch('/packages/parsers/tests/fixtures/search-manheim.html')).text()
   const frame=document.createElement('iframe');document.body.append(frame)
   const doc=frame.contentDocument!;doc.open();doc.write(html);doc.close()

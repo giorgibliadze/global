@@ -116,7 +116,7 @@ export function searchManheimRouteVin(url:string):string|undefined{
   try{
     const u=new URL(url)
     if(u.protocol!=='https:'||u.hostname!=='search.manheim.com')return
-    return u.hash.match(/^#\/details\/([A-HJ-NPR-Z0-9]{17})\/[A-Z0-9_-]+\/?(?:\?.*)?$/i)?.[1].toUpperCase()
+    return u.hash.match(/^#\/details\/([A-HJ-NPR-Z0-9]{17}|[A-Z0-9]{5,16})\/[A-Z0-9_-]+\/?(?:\?.*)?$/i)?.[1].toUpperCase()
   }catch{return}
 }
 

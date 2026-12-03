@@ -1,3 +1,5 @@
+import {manheimLegacyIdentity,supplementManheim,fallbackManheimIdentity} from './manheimFallback'
+export {manheimLegacyIdentity} from './manheimFallback'
 import {specificationCylinders,specificationOdometer,specificationEngine,specificationBody,specificationMaterial,specificationFuel} from './specNumbers'
 import {sourceMileage,mileageDescription} from './mileage'
 import {visible} from './manheimVisibility'
@@ -25,18 +27,20 @@ const field=(root:Element,id:string)=>{
 type DetailSource='ManheimSearch'|'ManheimSite'
 function selected(doc:Document,url:string,source:DetailSource='ManheimSearch'){
   let site=false,routeVin=searchManheimRoute(url)
-  if(source==='ManheimSite')try{const u=new URL(url);site=u.protocol==='https:'&&u.hostname==='site.manheim.com';routeVin=u.hash.match(/^#\/details\/([A-HJ-NPR-Z0-9]{17})\/[A-Z0-9_-]+/i)?.[1].toUpperCase()}catch{/* Not the supported host. */}
+  if(source==='ManheimSite')try{const u=new URL(url);site=u.protocol==='https:'&&u.hostname==='site.manheim.com';routeVin=u.hash.match(/^#\/details\/([A-HJ-NPR-Z0-9]{17}|[A-Z0-9]{5,16})\/[A-Z0-9_-]+/i)?.[1].toUpperCase()}catch{/* Not the supported host. */}
   if(source==='ManheimSite'?!site:!routeVin)throw new Error('გახსენით ავტომობილის დეტალები Manheim-ის ძიების გვერდზე.')
   const roots=[...doc.querySelectorAll(searchManheimRoot)].filter(visible)
   if(roots.length!==1)throw new Error('ავტომობილის დეტალები ჯერ არ არის მზად.')
   const root=roots[0],vin=root.getAttribute('data-vin'),listingId=value(root.getAttribute('data-key')),title=field(root,'vdp-title-text')
-  if(!vin||!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)||(routeVin&&vin!==routeVin)||!listingId||!title)throw new Error('არჩეული ავტომობილის გვერდი ჯერ ახლდება.')
+  if(!vin||!(/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)||/^[A-Z0-9]{5,16}$/.test(vin))||(routeVin&&vin!==routeVin)||!listingId||!title)throw new Error('არჩეული ავტომობილის გვერდი ჯერ ახლდება.')
   const entries=root.querySelectorAll('[data-test-id="stockwave-info"].StockWaveInfo')
   if(entries.length!==1)throw new Error('ავტომობილის სტრუქტურირებული მონაცემები ჯერ არ არის მზად.')
   let data:Record<string,unknown>
   try{data=object(JSON.parse(entries[0].textContent??''))}catch{throw new Error('ავტომობილის მონაცემები ვერ წაიკითხა.')}
   if(data.vin!==vin||data.id!==listingId||(field(root,'vdp-vin')??vin).replace(/\s/g,'')!==vin)throw new Error('ავტომობილის საიდენტიფიკაციო მონაცემები ერთმანეთს არ ემთხვევა.')
-  const identity=extractOriginalIdentity(data,title,vin)
+  if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)&&!manheimLegacyIdentity(vin,Number(object(data.designatedDescriptionEnrichment).year??data.year),listingId))throw new Error('ავტომობილის ძველი საიდენტიფიკაციო ნომერი ვერ დადასტურდა.')
+  let identity:ReturnType<typeof extractOriginalIdentity>
+  try{identity=extractOriginalIdentity(data,title,vin)}catch(error){const fallback=fallbackManheimIdentity(data,title,vin);if(!fallback)throw error;identity=fallback}
   return {root,vin,listingId,title,data,identity,source,key:JSON.stringify([source,listingId,vin,title])}
 }
 export function inspectSearchManheimSelection(doc:Document,url=doc.URL,source:DetailSource='ManheimSearch'){const {root,key}=selected(doc,url,source);return {root,key}}
@@ -109,6 +113,7 @@ export function parseSearchManheim(doc:Document,url=doc.URL,source:DetailSource=
   const originals={odometer,odometerUnits:unit,mileageDisplay,engineDisplacement:label('Engine Size')??engineDisplay,engineType:engineDescription,engineFuelType:fuelSource,transmission:transmissionSource,driveTrain:value(data.driveTrain)??value(object(powertrain.drivetrain).type),exteriorColor:label('Color')??exteriorColor,interiorColor:interior??interiorColor,interiorType:material,doorCount,description:seller.text||undefined}
   for(const [key,v] of Object.entries(originals))if(v!==undefined)raw[key]=v
   const vehicle:NormalizedVehicle={source,listingId,title,vin,original:identity.original,make:identity.original.manufacturer,model:identity.original.model,fullModelName:identity.original.fullModelName,baseModel:identity.original.baseModel,trim:identity.original.trim,year:identity.year,mileage,engineCc,cylinders,fuel,transmission,drivetrain:originals.driveTrain,exteriorColor,interiorColor,interiorMaterial:material==='Semi-Aniline Leather'?'Leather':specificationMaterial(material),body:specificationBody(value(data.bodyStyle)??value(body.primaryBodyStyle)??readOverview('.overview__value.bodyStyle__value')),bodyStyle:value(data.bodyStyle)??value(body.primaryBodyStyle),doorCount,steeringWheel:explicitSteering(equipment),equipment,images:photoSelection.galleryReady?photoSelection.images:[],availableImageCount:photoSelection.availableImageCount,raw,warnings}
+  supplementManheim(vehicle,data,seller.text)
   vehicle.description=searchManheimDescription(vehicle)
   return vehicle
 }

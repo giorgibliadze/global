@@ -20,7 +20,7 @@ export function watchRegularManheim(doc:Document,adapter:VehicleAdapter,activate
       // paths additionally require replacement identity/root before activation.
       let sameView=false
       try{const previous=new URL(route),current=new URL(currentUrl);sameView=previous.pathname===current.pathname&&previous.hash===current.hash}catch{/* Invalid URL stays ineligible. */}
-      blocked=sameView||/#\/details\/[A-HJ-NPR-Z0-9]{17}\//i.test(currentUrl)?undefined:selected
+      blocked=sameView||/#\/details\/(?:[A-HJ-NPR-Z0-9]{17}|[A-Z0-9]{5,16})\//i.test(currentUrl)?undefined:selected
       route=currentUrl;deactivate()
     }
     let next:typeof selected
